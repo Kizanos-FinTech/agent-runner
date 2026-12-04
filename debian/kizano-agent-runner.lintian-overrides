@@ -1,0 +1,3 @@
+# The target hosts run Devuan on sysvinit and have no systemd, so the init script is the only
+# service definition and there is no unit to ship.
+kizano-agent-runner: missing-systemd-service-for-init.d-script kizano-agent-runner [etc/init.d/kizano-agent-runner]

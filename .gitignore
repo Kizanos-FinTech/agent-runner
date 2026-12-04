@@ -1,0 +1,7 @@
+dist/
+debian/kizano-agent-runner/
+debian/.debhelper/
+debian/files
+debian/debhelper-build-stamp
+debian/*.substvars
+debian/*.log

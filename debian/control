@@ -1,0 +1,21 @@
+Source: kizano-agent-runner
+Section: admin
+Priority: optional
+Maintainer: Markizano Draconus <markizano@markizano.net>
+Build-Depends: debhelper-compat (= 13), shellcheck
+Standards-Version: 4.7.0
+Rules-Requires-Root: no
+
+Package: kizano-agent-runner
+Architecture: all
+Pre-Depends: ${misc:Pre-Depends}
+Depends: docker-ce | docker.io, iptables, jq, curl, openssl, bsdutils (>= 1:2.34), ${misc:Depends}
+Description: fenced, one-job GitHub Actions runner containers for the agent
+ Runs OpenCode unattended in GitHub Actions on this host. Keeps one fresh runner
+ container waiting for a job, removes it after the job, and starts the next. The
+ containers sit on a firewalled Docker network that reaches the internet and the
+ AI gateway, and nothing else on the host or the LAN.
+ .
+ The package installs the network and loop scripts, the OpenCode CI config, the
+ agent's global instructions, and the init script. Fill in
+ /etc/default/kizano-agent-runner, then start the service.

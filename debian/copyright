@@ -1,0 +1,10 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: kizano-agent-runner
+Upstream-Contact: Markizano Draconus <markizano@markizano.net>
+Source: https://github.com/Kizanos-FinTech/agent-runner
+
+Files: *
+Copyright: 2026 Markizano Draconus <markizano@markizano.net>
+License: All-rights-reserved
+ This package is for Kizano's FinTech internal use. No license to copy,
+ modify or distribute it is granted.

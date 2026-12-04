@@ -1,0 +1,6 @@
+kizano-agent-runner (0.1.0) nodist; urgency=medium
+
+  * Initial release: runner loop, agent-net firewall script, OpenCode CI config,
+    agent instructions and init script.
+
+ -- Markizano Draconus <markizano@markizano.net>  Thu, 03 Dec 2026 19:00:00 -0600
