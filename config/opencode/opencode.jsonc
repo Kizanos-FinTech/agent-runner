@@ -1,0 +1,61 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+
+  // The image rebuilds daily; an update mid-run would change the binary under a job.
+  "update": "disable",
+
+  "instructions": ["/etc/opencode/ci-mode.md"],
+
+  // Every credential and endpoint comes from the environment, never from this file.
+  "providers": {
+    "anthropic": {
+      "settings": {
+        "apiKey": "{env:BIFROST_VIRTUAL_KEY}",
+        "baseURL": "{env:BIFROST_BASE_URL}"
+      }
+    }
+  },
+
+  "mcp": {
+    "servers": {
+      "atlassian": {
+        "type": "remote",
+        "url": "{env:BIFROST_MCP_URL}",
+        // bifrost authenticates the virtual key with a bearer header (KIZANO-229), not OAuth.
+        "oauth": false,
+        "headers": {
+          "Authorization": "Bearer {env:BIFROST_VIRTUAL_KEY}"
+        }
+      }
+    }
+  },
+
+  // Allow every tool by default: nobody answers in CI, so a rule that resolves to `ask` stalls
+  // the run.
+  "permissions": [{ "action": "*", "resource": "*", "effect": "allow" }],
+
+  // Policies are hard denies that broader config and agent rules can't override.
+  // The workflow pushes and talks to GitHub; the agent edits, commits, and works Jira through MCP.
+  "policies": [
+    { "action": "provider.use", "resource": "*", "effect": "deny" },
+    { "action": "provider.use", "resource": "anthropic", "effect": "allow" },
+
+    { "action": "tool.use", "resource": "shell:git push *", "effect": "deny" },
+    { "action": "tool.use", "resource": "shell:gh *", "effect": "deny" },
+    { "action": "tool.use", "resource": "shell:ssh *", "effect": "deny" },
+    { "action": "tool.use", "resource": "shell:scp *", "effect": "deny" },
+    { "action": "tool.use", "resource": "shell:docker *", "effect": "deny" },
+    { "action": "tool.use", "resource": "shell:sudo *", "effect": "deny" },
+    { "action": "tool.use", "resource": "shell:curl *", "effect": "deny" },
+    { "action": "tool.use", "resource": "shell:wget *", "effect": "deny" },
+
+    // Nobody can answer a question, and the built-in agents' rules would otherwise re-allow it.
+    { "action": "tool.use", "resource": "question:*", "effect": "deny" },
+
+    // The default rules ask before reading .env files, which would stall the run. A policy turns
+    // that `ask` into a deny; the example file stays readable.
+    { "action": "tool.use", "resource": "read:*.env", "effect": "deny" },
+    { "action": "tool.use", "resource": "read:*.env.*", "effect": "deny" },
+    { "action": "tool.use", "resource": "read:*.env.example", "effect": "allow" }
+  ]
+}
