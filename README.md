@@ -41,6 +41,7 @@ job and is removed, and the loop starts the next. Logs go to syslog with the tag
 
 ## Build the package
 
-`make deb` builds `dist/kizano-agent-runner_<version>_all.deb` (it needs `debhelper`, `devscripts`
-and `shellcheck`). `make check` runs shellcheck on the scripts. The version comes from
-`debian/changelog`, and the release workflow rejects a tag that doesn't match it.
+`make deb` builds `dist/kizano-agent-runner_<version>_all.deb` (it needs `build-essential`,
+`fakeroot`, `debhelper`, `devscripts` and `shellcheck`). `make check` runs shellcheck on the
+scripts. The version comes from `debian/changelog`, and the release workflow rejects a tag that
+doesn't match it.
