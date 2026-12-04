@@ -1,3 +1,13 @@
+kizano-agent-runner (1.0.0) nodist; urgency=medium
+
+  * First stable release.
+  * The runner App key now lives at /etc/kizano-agent-runner/kizano-runner.pem
+    (RUNNER_APP_KEY in /etc/default/kizano-agent-runner, and the README).
+  * Runner image: the runner user's group is now kizano (GID 1006), and the
+    GitHub CLI apt key goes in /etc/apt/trusted.gpg.d.
+
+ -- Markizano Draconus <markizano@markizano.net>  Fri, 04 Dec 2026 09:00:00 -0600
+
 kizano-agent-runner (0.1.0) nodist; urgency=medium
 
   * Initial release: runner loop, agent-net firewall script, OpenCode CI config,
