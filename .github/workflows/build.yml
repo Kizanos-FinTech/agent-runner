@@ -1,0 +1,40 @@
+name: Build runner image
+
+on:
+  push:
+    branches: [master]
+  schedule:
+    # Daily so OpenCode, the Actions runner and the skills stay current; 08:17 UTC is 02:17 Central.
+    - cron: "17 8 * * *"
+  workflow_dispatch:
+
+jobs:
+  build:
+    # The build needs Docker, which the self-hosted runner containers don't have.
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+
+      - name: Log in to ghcr.io
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Compute the date tag
+        id: date
+        run: echo "tag=$(date -u +%Y%m%d)" >> "$GITHUB_OUTPUT"
+
+      - name: Build and push
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          push: true
+          tags: |
+            ghcr.io/kizanos-fintech/agent-runner:latest
+            ghcr.io/kizanos-fintech/agent-runner:${{ steps.date.outputs.tag }}
