@@ -1,0 +1,152 @@
+#!/bin/sh
+# Creates the agent-net Docker network and fences it. Runs on the Secretum host as root, called by
+# the kizano-agent-runner init script before any runner container exists; never inside a
+# container (they run with --cap-drop ALL and no Docker socket, so they can't change the fence).
+set -eu
+
+DEFAULTS="${AGENT_RUNNER_DEFAULTS:-/etc/default/kizano-agent-runner}"
+if [ -r "$DEFAULTS" ]; then
+    # shellcheck source=/dev/null
+    . "$DEFAULTS"
+fi
+AGENT_NET_SUBNET="${AGENT_NET_SUBNET:-172.31.250.0/24}"
+AGENT_GATEWAY_ADDR="${AGENT_GATEWAY_ADDR:-172.30.2.129}"
+AGENT_GATEWAY_PORT="${AGENT_GATEWAY_PORT:-443}"
+
+# Print a message and keep a copy in syslog.
+log() {
+    echo "agent-net: $*"
+    logger -t agent-net -- "$*"
+}
+
+# Same as log, to stderr.
+fail() {
+    echo "agent-net: $*" >&2
+    logger -t agent-net -- "$*"
+}
+
+usage() {
+    echo "usage: agent-net plan|up|status" >&2
+    exit 64
+}
+
+network_line() {
+    echo "docker network create --driver bridge --subnet $AGENT_NET_SUBNET -o com.docker.network.bridge.name=br-agent agent-net"
+}
+
+rule_lines() {
+    echo 'iptables -N AGENT-DROP'
+    echo 'iptables -A AGENT-DROP -m limit --limit 10/min -j LOG --log-prefix "AGENTDROP "'
+    echo 'iptables -A AGENT-DROP -j DROP'
+    echo
+    echo 'iptables -N AGENT-EGRESS'
+    # Traffic between containers on agent-net.
+    echo 'iptables -A AGENT-EGRESS -o br-agent -j RETURN'
+    echo 'iptables -A AGENT-EGRESS -m conntrack --ctstate ESTABLISHED,RELATED -j RETURN'
+    # The agent reaches bifrost only through nginx at ai-gateway.asthralios.net, so nginx logs
+    # every request it makes. The gateway address is local to Secretum, so the INPUT rule is the
+    # one that matches; the DOCKER-USER rule covers the case where it isn't.
+    echo "iptables -A AGENT-EGRESS -d $AGENT_GATEWAY_ADDR -p tcp --dport $AGENT_GATEWAY_PORT -j RETURN"
+    echo 'iptables -A AGENT-EGRESS -d 10.0.0.0/8 -j AGENT-DROP'
+    echo 'iptables -A AGENT-EGRESS -d 172.16.0.0/12 -j AGENT-DROP'
+    echo 'iptables -A AGENT-EGRESS -d 192.168.0.0/16 -j AGENT-DROP'
+    # Carrier-grade NAT and link-local, which can lead to the router or cloud metadata.
+    echo 'iptables -A AGENT-EGRESS -d 100.64.0.0/10 -j AGENT-DROP'
+    echo 'iptables -A AGENT-EGRESS -d 169.254.0.0/16 -j AGENT-DROP'
+    echo 'iptables -A AGENT-EGRESS -j RETURN'
+    echo
+    echo 'iptables -N AGENT-INPUT'
+    echo 'iptables -A AGENT-INPUT -m conntrack --ctstate ESTABLISHED,RELATED -j RETURN'
+    echo "iptables -A AGENT-INPUT -d $AGENT_GATEWAY_ADDR -p tcp --dport $AGENT_GATEWAY_PORT -j RETURN"
+    echo 'iptables -A AGENT-INPUT -j AGENT-DROP'
+    echo
+    echo 'iptables -I DOCKER-USER 1 -i br-agent -j AGENT-EGRESS'
+    # The host's own addresses (nginx, n8n, Jenkins, ollama on Secretum) arrive through INPUT, not
+    # FORWARD, so DOCKER-USER alone doesn't cover them.
+    echo 'iptables -I INPUT 1 -i br-agent -j AGENT-INPUT'
+}
+
+# Apply one rule line. A chain that exists is flushed instead of created, and a jump that exists
+# isn't inserted again.
+apply_line() {
+    line="$1"
+    case "$line" in
+        'iptables -N '*)
+            chain="${line#iptables -N }"
+            if iptables -n -L "$chain" >/dev/null 2>&1; then
+                iptables -F "$chain"
+            else
+                iptables -N "$chain"
+            fi
+            ;;
+        'iptables -I '*)
+            rest="${line#iptables -I }"
+            chain="${rest%% *}"
+            spec="${rest#* }"
+            spec="${spec#* }"
+            if ! sh -c "iptables -C $chain $spec" >/dev/null 2>&1; then
+                sh -c "$line"
+            fi
+            ;;
+        *)
+            sh -c "$line"
+            ;;
+    esac
+}
+
+network_exists() {
+    docker network inspect agent-net >/dev/null 2>&1
+}
+
+preflight() {
+    if ! iptables -n -L DOCKER-USER >/dev/null 2>&1; then
+        fail "the DOCKER-USER chain doesn't exist; is the Docker daemon running? Nothing was changed."
+        return 1
+    fi
+    if network_exists; then
+        ipv6="$(docker network inspect agent-net --format '{{.EnableIPv6}}')"
+        if [ "$ipv6" != "false" ]; then
+            fail "the agent-net network has IPv6 enabled, which the fence doesn't cover. Nothing was changed."
+            return 1
+        fi
+    fi
+}
+
+cmd_plan() {
+    network_line
+    rule_lines
+}
+
+cmd_up() {
+    if ! preflight; then
+        exit 1
+    fi
+    if network_exists; then
+        log "network agent-net already exists"
+    else
+        log "creating network agent-net on $AGENT_NET_SUBNET"
+        sh -c "$(network_line)"
+    fi
+    rule_lines | while IFS= read -r line; do
+        if [ -n "$line" ]; then
+            apply_line "$line"
+        fi
+    done
+    log "fence applied: gateway $AGENT_GATEWAY_ADDR:$AGENT_GATEWAY_PORT, everything else private dropped"
+}
+
+cmd_status() {
+    iptables -S AGENT-EGRESS
+    iptables -S AGENT-INPUT
+    docker network inspect agent-net --format '{{range .Containers}}{{.Name}} {{.IPv4Address}}{{"\n"}}{{end}}'
+}
+
+if [ "$#" -ne 1 ]; then
+    usage
+fi
+case "$1" in
+    plan) cmd_plan ;;
+    up) cmd_up ;;
+    status) cmd_status ;;
+    *) usage ;;
+esac
