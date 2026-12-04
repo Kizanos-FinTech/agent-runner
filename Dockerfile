@@ -6,7 +6,6 @@ ENV DEBIAN_FRONTEND=noninteractive
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends git jq curl ca-certificates python3 python3-pip \
-    && mkdir -p -m 755 /etc/apt/keyrings \
     && curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg \
         -o /etc/apt/trusted.gpg.d/githubcli-archive-keyring.gpg \
     && echo "deb [arch=$(dpkg --print-architecture)] https://cli.github.com/packages stable main" \

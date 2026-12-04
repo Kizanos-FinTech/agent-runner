@@ -16,7 +16,7 @@ This repo holds two things:
 
 1. Add the apt source `deb https://apt.markizano.net nodist main`, then run `apt-get update` and
    `apt-get install kizano-agent-runner`.
-2. Put the `kizano-runner` GitHub App key at `/etc/agent-runner/kizano-runner.pem`, mode 0400, owner
+2. Put the `kizano-runner` GitHub App key at `/etc/kizano-agent-runner/kizano-runner.pem`, mode 0400, owner
    root. The package doesn't ship it.
 3. Fill in `RUNNER_APP_ID` and `RUNNER_APP_INSTALLATION_ID` in `/etc/default/kizano-agent-runner`,
    then run `service kizano-agent-runner start`.

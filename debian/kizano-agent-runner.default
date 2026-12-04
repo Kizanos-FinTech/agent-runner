@@ -22,7 +22,7 @@ RUNNER_APP_INSTALLATION_ID=
 
 # The App's private key, used to mint the JWT that requests a registration token for each job.
 # Not part of the package; put it here with mode 0400, owner root.
-RUNNER_APP_KEY=/etc/agent-runner/kizano-runner.pem
+RUNNER_APP_KEY=/etc/kizano-agent-runner/kizano-runner.pem
 
 # The directory mounted read-only at /etc/opencode in the container: the OpenCode CI config. It
 # ships with the package, so rule changes arrive with each release.
