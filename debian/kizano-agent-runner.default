@@ -1,0 +1,49 @@
+# Settings for the kizano-agent-runner service. Read by the init script, agent-runner-loop and
+# agent-net. Edit this file, then run `service kizano-agent-runner restart` when the runner is idle.
+
+# The GitHub organization the runner registers in.
+RUNNER_ORG=Kizanos-FinTech
+
+# The runner group the runner joins. Workflows reach it through this group.
+RUNNER_GROUP=asthralios.net
+
+# The labels the runner registers with. Workflows select it with `runs-on: [agent]`.
+RUNNER_LABELS=agent
+
+# The runner image to run. The loop pulls it before every job, so the daily build reaches the host.
+RUNNER_IMAGE=ghcr.io/kizanos-fintech/agent-runner:latest
+
+# The kizano-runner GitHub App's ID. Required: the service won't start while this is empty.
+RUNNER_APP_ID=
+
+# The installation ID of that App in the organization. Required: the service won't start while
+# this is empty.
+RUNNER_APP_INSTALLATION_ID=
+
+# The App's private key, used to mint the JWT that requests a registration token for each job.
+# Not part of the package; put it here with mode 0400, owner root.
+RUNNER_APP_KEY=/etc/agent-runner/kizano-runner.pem
+
+# The directory mounted read-only at /etc/opencode in the container: the OpenCode CI config. It
+# ships with the package, so rule changes arrive with each release.
+OPENCODE_CONFIG_DIR=/usr/share/kizano-agent-runner/opencode
+
+# The agent's global instructions, mounted read-only at ~/.config/opencode/AGENTS.md in the
+# container. It ships with the package, so instruction changes arrive with each release.
+AGENTS_MD=/usr/share/kizano-agent-runner/AGENTS.md
+
+# The subnet of the agent-net Docker network. Keep it outside the home network's range.
+AGENT_NET_SUBNET=172.31.250.0/24
+
+# The address of the AI gateway (nginx fronting bifrost) on this host. The only private address
+# the containers can reach.
+AGENT_GATEWAY_ADDR=172.30.2.129
+
+# The port the AI gateway listens on.
+AGENT_GATEWAY_PORT=443
+
+# The memory limit of the runner container, passed to `docker run --memory`.
+CONTAINER_MEMORY=16g
+
+# The CPU limit of the runner container, passed to `docker run --cpus`.
+CONTAINER_CPUS=8

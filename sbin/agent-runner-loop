@@ -1,0 +1,227 @@
+#!/bin/sh
+# Keeps exactly one fresh runner container, named agent-runner, waiting for a job. Each container
+# takes one job and is removed, then the next iteration starts another.
+set -eu
+
+DEFAULTS="${AGENT_RUNNER_DEFAULTS:-/etc/default/kizano-agent-runner}"
+if [ -r "$DEFAULTS" ]; then
+    # shellcheck source=/dev/null
+    . "$DEFAULTS"
+fi
+
+API_URL=https://api.github.com
+STOP=0
+PRINT=0
+WORKDIR=
+
+log() {
+    echo "agent-runner-loop: $*"
+    logger -t agent-runner -- "$*"
+}
+
+usage() {
+    echo "usage: agent-runner-loop [--print-run]" >&2
+    exit 64
+}
+
+# The value of the variable named $1, or in --print-run mode its name, so no value is ever printed.
+val() {
+    if [ "$PRINT" -eq 1 ]; then
+        printf '$%s' "$1"
+    else
+        eval "printf '%s' \"\${$1:-}\""
+    fi
+}
+
+# Calls "$@" with the `docker run` arguments appended, so printing and running share one list.
+# Tokens reach the container only as exported variables passed by name (-e NAME), never as
+# -e NAME=value, which would show in the process list.
+with_run_args() {
+    "$@" run --rm --name agent-runner --hostname agent-runner --network agent-net \
+        --label agent-runner=1 --cap-drop ALL --security-opt no-new-privileges \
+        --pids-limit 2048 --memory "$(val CONTAINER_MEMORY)" --cpus "$(val CONTAINER_CPUS)" \
+        -v "$(val OPENCODE_CONFIG_DIR):/etc/opencode:ro" \
+        -v "$(val AGENTS_MD):/home/runner/.config/opencode/AGENTS.md:ro" \
+        -v agent-npm-cache:/home/runner/.npm \
+        -e RUNNER_REG_TOKEN -e RUNNER_ORG_URL -e RUNNER_NAME -e RUNNER_LABELS -e RUNNER_GROUP \
+        "$(val RUNNER_IMAGE)"
+}
+
+show_command() {
+    printf 'docker'
+    for arg in "$@"; do
+        case "$arg" in
+            *'$'*) printf ' "%s"' "$arg" ;;
+            *) printf ' %s' "$arg" ;;
+        esac
+    done
+    printf '\n'
+}
+
+require_config() {
+    missing=0
+    for name in RUNNER_ORG RUNNER_GROUP RUNNER_LABELS RUNNER_IMAGE RUNNER_APP_ID \
+        RUNNER_APP_INSTALLATION_ID RUNNER_APP_KEY OPENCODE_CONFIG_DIR AGENTS_MD \
+        CONTAINER_MEMORY CONTAINER_CPUS; do
+        if [ -z "$(val "$name")" ]; then
+            log "$name is required in $DEFAULTS"
+            missing=1
+        fi
+    done
+    if [ "$missing" -ne 0 ]; then
+        exit 78
+    fi
+}
+
+b64url() {
+    openssl base64 -A | tr '+/' '-_' | tr -d '='
+}
+
+# RS256 JWT for the GitHub App: issued 60 seconds in the past to allow for clock drift, expiring
+# 9 minutes ahead (GitHub's maximum is 10).
+mint_jwt() {
+    now="$(date +%s)"
+    header="$(printf '%s' '{"alg":"RS256","typ":"JWT"}' | b64url)"
+    payload="$(printf '{"iat":%s,"exp":%s,"iss":"%s"}' "$((now - 60))" "$((now + 540))" "$RUNNER_APP_ID" | b64url)"
+    signature="$(printf '%s.%s' "$header" "$payload" | openssl dgst -sha256 -sign "$RUNNER_APP_KEY" -binary | b64url)"
+    if [ -z "$signature" ]; then
+        return 1
+    fi
+    printf '%s.%s.%s' "$header" "$payload" "$signature"
+}
+
+# POST $1 to the GitHub API with bearer token $2, leaving the response in $3. The token goes to
+# curl on stdin, so it never appears in the process list. Logs the HTTP status and GitHub's message
+# on failure.
+api_post() {
+    status="$(printf 'header = "Authorization: Bearer %s"\n' "$2" | curl -sS -K - -X POST \
+        -H 'Accept: application/vnd.github+json' -H 'X-GitHub-Api-Version: 2022-11-28' \
+        -o "$3" -w '%{http_code}' "$API_URL$1")" || {
+        log "POST $1 failed: no response from GitHub"
+        return 1
+    }
+    case "$status" in
+        2??) return 0 ;;
+    esac
+    message="$(jq -r '.message // "no message"' "$3" 2>/dev/null || echo 'unreadable response')"
+    log "POST $1 failed: HTTP $status: $message"
+    return 1
+}
+
+# Mint the tokens and export RUNNER_REG_TOKEN, a one-job registration token.
+fetch_registration_token() {
+    if ! jwt="$(mint_jwt)"; then
+        log "could not sign the GitHub App JWT with $RUNNER_APP_KEY"
+        return 1
+    fi
+    response="$WORKDIR/response.json"
+    api_post "/app/installations/$RUNNER_APP_INSTALLATION_ID/access_tokens" "$jwt" "$response" || return 1
+    installation_token="$(jq -r '.token // empty' "$response")"
+    if [ -z "$installation_token" ]; then
+        log "the installation token response had no token"
+        return 1
+    fi
+    api_post "/orgs/$RUNNER_ORG/actions/runners/registration-token" "$installation_token" "$response" || return 1
+    RUNNER_REG_TOKEN="$(jq -r '.token // empty' "$response")"
+    if [ -z "$RUNNER_REG_TOKEN" ]; then
+        log "the registration token response had no token"
+        return 1
+    fi
+    export RUNNER_REG_TOKEN
+}
+
+pull_image() {
+    if docker pull -q "$RUNNER_IMAGE" >/dev/null; then
+        return 0
+    fi
+    if docker image inspect "$RUNNER_IMAGE" >/dev/null 2>&1; then
+        log "warning: pulling $RUNNER_IMAGE failed; continuing with the local image"
+        return 0
+    fi
+    log "pulling $RUNNER_IMAGE failed and there is no local copy"
+    return 1
+}
+
+container_running() {
+    [ -n "$(docker ps -q --filter 'name=^agent-runner$')" ]
+}
+
+# Run one container in the foreground-equivalent: in the background so a signal can interrupt
+# `wait`, then wait again once the handler has stopped the container.
+run_container() {
+    RUNNER_ORG_URL="https://github.com/$RUNNER_ORG"
+    RUNNER_NAME="agent-runner-$(hostname)-$(date +%s)"
+    export RUNNER_ORG_URL RUNNER_NAME RUNNER_LABELS RUNNER_GROUP
+    with_run_args docker &
+    container_pid=$!
+    code=0
+    wait "$container_pid" || code=$?
+    while kill -0 "$container_pid" 2>/dev/null; do
+        code=0
+        wait "$container_pid" || code=$?
+    done
+    unset RUNNER_REG_TOKEN
+    log "container $RUNNER_NAME exited with code $code"
+    return "$code"
+}
+
+run_once() {
+    fetch_registration_token || return 1
+    pull_image || return 1
+    if [ "$STOP" -eq 1 ]; then
+        return 0
+    fi
+    run_container
+}
+
+on_signal() {
+    STOP=1
+    if container_running; then
+        log "stopping the runner container"
+        docker stop agent-runner >/dev/null || true
+    fi
+}
+
+# Sleep without blocking the signal handler.
+nap() {
+    sleep "$1" &
+    nap_pid=$!
+    wait "$nap_pid" || true
+    kill "$nap_pid" 2>/dev/null || true
+}
+
+if [ "$#" -gt 1 ]; then
+    usage
+fi
+if [ "$#" -eq 1 ]; then
+    if [ "$1" != "--print-run" ]; then
+        usage
+    fi
+    PRINT=1
+    with_run_args show_command
+    exit 0
+fi
+
+require_config
+WORKDIR="$(mktemp -d)"
+trap 'rm -rf "$WORKDIR"' EXIT
+trap on_signal TERM INT
+log "starting; image $RUNNER_IMAGE, group $RUNNER_GROUP"
+
+failures=0
+while [ "$STOP" -eq 0 ]; do
+    if run_once; then
+        failures=0
+    else
+        failures=$((failures + 1))
+    fi
+    if [ "$STOP" -eq 1 ]; then
+        break
+    fi
+    if [ "$failures" -ge 3 ]; then
+        nap 60
+    else
+        nap 10
+    fi
+done
+log "stopped"
