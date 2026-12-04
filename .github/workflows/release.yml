@@ -1,0 +1,46 @@
+name: Release package
+
+on:
+  push:
+    tags: ["v*"]
+
+jobs:
+  release:
+    # GitHub-hosted: the package build needs nothing from the self-hosted runners.
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Check out the tag
+        uses: actions/checkout@v7
+
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y debhelper devscripts lintian shellcheck
+
+      # debian/changelog is the version's source of truth, so a tag that doesn't match it is a
+      # mistake.
+      - name: Check the tag against debian/changelog
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          changelog_version="$(dpkg-parsechangelog -S Version)"
+          if [ "${TAG#v}" != "$changelog_version" ]; then
+            echo "Tag $TAG (version ${TAG#v}) does not match debian/changelog version $changelog_version" >&2
+            exit 1
+          fi
+
+      - name: Build the package
+        run: make deb
+
+      - name: Lint the package
+        run: lintian --fail-on error dist/*.deb
+
+      - name: Create the release
+        env:
+          TAG: ${{ github.ref_name }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          version="${TAG#v}"
+          gh release create "$TAG" "dist/kizano-agent-runner_${version}_all.deb" --title "$TAG" --generate-notes
