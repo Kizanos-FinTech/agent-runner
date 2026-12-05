@@ -39,7 +39,7 @@ val() {
 with_run_args() {
     "$@" run --rm --name agent-runner --hostname agent-runner --network agent-net \
         --label agent-runner=1 --cap-drop ALL --security-opt no-new-privileges \
-        --pids-limit 2048 --memory "$(val CONTAINER_MEMORY)" --cpus "$(val CONTAINER_CPUS)" \
+        --memory "$(val CONTAINER_MEMORY)" \
         -v "$(val OPENCODE_CONFIG_DIR):/etc/opencode:ro" \
         -v "$(val AGENTS_MD):/home/runner/.config/opencode/AGENTS.md:ro" \
         -v agent-npm-cache:/home/runner/.npm \
