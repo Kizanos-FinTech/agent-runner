@@ -1,17 +1,17 @@
 # The massage repo requires Node 24 or later, and trixie ships Python 3.13, which `kizano` needs
 # (3.12 or later).
-FROM node:24-trixie
+FROM node:24-trixie-slim
 
 ENV DEBIAN_FRONTEND=noninteractive
 
+ADD --chmod=0644 https://cli.github.com/packages/githubcli-archive-keyring.gpg /etc/apt/trusted.gpg.d/githubcli-archive-keyring.gpg
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends git jq curl ca-certificates python3 python3-pip \
-    && curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg \
-        -o /etc/apt/trusted.gpg.d/githubcli-archive-keyring.gpg \
+    && apt-get install -y --no-install-recommends ca-certificates apt-transport-https \
     && echo "deb [arch=$(dpkg --print-architecture)] https://cli.github.com/packages stable main" \
         > /etc/apt/sources.list.d/github-cli.list \
     && apt-get update \
-    && apt-get install -y --no-install-recommends gh \
+    && apt-get install -y --no-install-recommends gh git jq curl ca-certificates python3 python3-pip libicu76 \
+    && apt-get clean \
     && rm -rf /var/lib/apt/lists/*
 
 # The node base image already owns UID 1000 (`node`), so `runner` takes 1001.
@@ -28,9 +28,9 @@ RUN RUNNER_VERSION="$(curl -fsSL https://api.github.com/repos/actions/runner/rel
     && chown -R runner:kizano /home/runner/actions-runner
 
 # No pinned version: the daily rebuild keeps OpenCode current.
-RUN npm install -g @opencode/cli
+RUN npm install -g npm @opencode/cli && npm cache clean --force
 
-RUN pip install --break-system-packages kizano
+RUN pip install --no-cache-dir --break-system-packages kizano
 
 RUN mkdir -p /home/runner/.config/opencode /home/runner/.npm \
     && chown -R runner:kizano /home/runner/.config /home/runner/.npm
