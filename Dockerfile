@@ -6,11 +6,12 @@ ENV DEBIAN_FRONTEND=noninteractive
 
 ADD --chmod=0644 https://cli.github.com/packages/githubcli-archive-keyring.gpg /etc/apt/trusted.gpg.d/githubcli-archive-keyring.gpg
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends ca-certificates apt-transport-https \
+    && apt-get -qy upgrade \
+    && apt-get install -y --no-install-recommends ca-certificates \
     && echo "deb [arch=$(dpkg --print-architecture)] https://cli.github.com/packages stable main" \
         > /etc/apt/sources.list.d/github-cli.list \
     && apt-get update \
-    && apt-get install -y --no-install-recommends gh git jq curl ca-certificates python3 python3-pip libicu76 \
+    && apt-get install -y --no-install-recommends gh git jq curl ca-certificates python3 python3-pip \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/*
 
@@ -28,6 +29,7 @@ RUN RUNNER_VERSION="$(curl -fsSL https://api.github.com/repos/actions/runner/rel
     && chown -R runner:kizano /home/runner/actions-runner
 
 # No pinned version: the daily rebuild keeps OpenCode current.
+# Ensure the latest version of npm is installed and clear cache after.
 RUN npm install -g npm @opencode/cli && npm cache clean --force
 
 RUN pip install --no-cache-dir --break-system-packages kizano
