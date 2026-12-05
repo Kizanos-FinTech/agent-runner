@@ -1,8 +1,8 @@
 #!/bin/sh
 ### BEGIN INIT INFO
 # Provides:          kizano-agent-runner
-# Required-Start:    $network $syslog docker
-# Required-Stop:     $network $syslog docker
+# Required-Start:    $network $syslog docker iptables
+# Required-Stop:     $network $syslog docker iptables
 # Default-Start:     2 3 4 5
 # Default-Stop:      0 1 6
 # Short-Description: Fenced, one-job GitHub Actions runner containers for the agent
