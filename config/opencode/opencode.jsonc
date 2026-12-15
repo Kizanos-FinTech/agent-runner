@@ -15,14 +15,33 @@
       "name": "Bifrost",
       "package": "@opencode/ai/providers/openai-compatible",
       "settings": {
-        "baseURL": "https://ai-gateway.asthralios.net/v1",
-        "apiKey": "{env:BIFROST_VIRTUAL_KEY}",
-        "modelsDiscovery": {
-          "enabled": true,
-          "timeoutMs": 20000,
-          "cache": { "enabled": true, "ttlSeconds": 86400 },
-          "modelInfoFormat": "bifrost",
-          "smartModelName": true
+        // BIFROST_BASE_URL has no path; bifrost serves its OpenAI-compatible API under /v1.
+        "baseURL": "{env:BIFROST_BASE_URL}/v1",
+        "apiKey": "{env:BIFROST_VIRTUAL_KEY}"
+      },
+      // Declared, not discovered: `modelsDiscovery` belongs to the opencode-models-discovery
+      // plugin, and in a fresh container `opencode run` picks its model before that plugin has
+      // fetched the list. Each ID must match one the opencode-session action passes.
+      // The limits and prices (USD per million tokens) are copied from OpenCode's own catalog. A
+      // custom provider otherwise gets a 200K context and no prices, so job summaries show $0.
+      "models": {
+        "anthropic/claude-haiku-5-5": {
+          "name": "Claude Haiku 5.5",
+          "limit": { "context": 1000000, "output": 128000 },
+          "cost": [
+            { "input": 0.1, "output": 0.5, "cache": { "read": 0.01, "write": 0.125 } },
+            {
+              "tier": { "type": "context", "size": 100000 },
+              "input": 0.5,
+              "output": 2.5,
+              "cache": { "read": 0.05, "write": 0.625 }
+            }
+          ]
+        },
+        "anthropic/claude-sonnet-5-5": {
+          "name": "Claude Sonnet 5.5",
+          "limit": { "context": 1000000, "output": 128000 },
+          "cost": [{ "input": 2, "output": 10, "cache": { "read": 0.1, "write": 2.5 } }]
         }
       }
     }
@@ -50,7 +69,7 @@
   // The workflow pushes and talks to GitHub; the agent edits, commits, and works Jira through MCP.
   "policies": [
     { "action": "provider.use", "resource": "*", "effect": "deny" },
-    { "action": "provider.use", "resource": "anthropic", "effect": "allow" },
+    { "action": "provider.use", "resource": "bifrost", "effect": "allow" },
 
     { "action": "tool.use", "resource": "shell:git push *", "effect": "deny" },
     { "action": "tool.use", "resource": "shell:gh *", "effect": "deny" },
