@@ -1,6 +1,9 @@
 {
   "$schema": "https://opencode.ai/config.json",
 
+  // Set the model to Anthropic's Haiku by default.
+  "model": "bifrost/anthropic/claude-haiku-5-5",
+
   // The image rebuilds daily; an update mid-run would change the binary under a job.
   "update": "disable",
 
@@ -8,10 +11,19 @@
 
   // Every credential and endpoint comes from the environment, never from this file.
   "providers": {
-    "anthropic": {
+    "bifrost": {
+      "name": "Bifrost",
+      "package": "@opencode/ai/providers/openai-compatible",
       "settings": {
+        "baseURL": "https://ai-gateway.asthralios.net/v1",
         "apiKey": "{env:BIFROST_VIRTUAL_KEY}",
-        "baseURL": "{env:BIFROST_BASE_URL}"
+        "modelsDiscovery": {
+          "enabled": true,
+          "timeoutMs": 20000,
+          "cache": { "enabled": true, "ttlSeconds": 86400 },
+          "modelInfoFormat": "bifrost",
+          "smartModelName": true
+        }
       }
     }
   },
