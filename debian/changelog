@@ -1,3 +1,10 @@
+kizano-agent-runner (1.0.2) nodist; urgency=medium
+
+  * opencode.jsonc: allow the bifrost provider in the policies, declare its
+    models, and read its base URL from BIFROST_BASE_URL again.
+
+ -- Markizano Draconus <markizano@markizano.net>  Tue, 15 Dec 2026 09:30:00 -0600
+
 kizano-agent-runner (1.0.1) nodist; urgency=medium
 
   * Update `opencode.jsonc` to use Bifrost, not Anthropic directly.
