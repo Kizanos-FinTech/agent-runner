@@ -20,9 +20,9 @@ RUN groupadd --gid 1006 kizano && \
   useradd --create-home --home-dir /home/runner --uid 1001 --gid 1006 --shell /bin/bash runner
 
 # Always the latest runner: the image rebuilds daily and the runner starts with self-update off.
-RUN RUNNER_VERSION="$(curl -fsSL https://api.github.com/repos/actions/runner/releases/latest | jq -r '.tag_name | ltrimstr("v")')" \
+RUN RUNNER_VERSION="$(curl -fvsSL https://api.github.com/repos/actions/runner/releases/latest | jq -r '.tag_name | ltrimstr("v")')" \
     && mkdir -p /home/runner/actions-runner \
-    && curl -fsSL "https://github.com/actions/runner/releases/download/v${RUNNER_VERSION}/actions-runner-linux-x64-${RUNNER_VERSION}.tar.gz" \
+    && curl -fvsSL "https://github.com/actions/runner/releases/download/v${RUNNER_VERSION}/actions-runner-linux-x64-${RUNNER_VERSION}.tar.gz" \
         | tar -xz -C /home/runner/actions-runner \
     && /home/runner/actions-runner/bin/installdependencies.sh \
     && rm -rf /var/lib/apt/lists/* \
