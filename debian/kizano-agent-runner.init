@@ -30,7 +30,17 @@ container_running() {
     [ -n "$(docker ps -q --filter 'name=^agent-runner$')" ]
 }
 
+loop_running() {
+    start-stop-daemon --status --pidfile "$PIDFILE"
+}
+
 do_start() {
+    # The package runs `start` on every upgrade and aborts the install if it fails, so a running
+    # loop is a success. Returning here also leaves the fence alone while a job uses it.
+    if loop_running; then
+        log "already running"
+        return 0
+    fi
     if [ -z "${RUNNER_APP_ID:-}" ] || [ -z "${RUNNER_APP_INSTALLATION_ID:-}" ] || [ ! -e "${RUNNER_APP_KEY:-}" ]; then
         log "not configured; edit $DEFAULTS"
         return 0
@@ -50,10 +60,16 @@ do_start() {
 }
 
 do_stop() {
-    start-stop-daemon --stop --pidfile "$PIDFILE" --retry TERM/30/KILL/5
-    # Exit status 1 only means the loop wasn't running.
-    if [ "$?" -gt 1 ]; then
-        log "the runner loop did not stop"
+    if loop_running; then
+        start-stop-daemon --stop --pidfile "$PIDFILE" --retry TERM/30/KILL/5
+        # Exit status 1 only means the loop ended by itself in the meantime.
+        if [ "$?" -gt 1 ]; then
+            log "the runner loop did not stop"
+        else
+            log "stopped"
+        fi
+    else
+        log "already stopped"
     fi
     if container_running; then
         docker stop agent-runner >/dev/null
@@ -62,7 +78,7 @@ do_stop() {
 }
 
 do_status() {
-    start-stop-daemon --status --pidfile "$PIDFILE"
+    loop_running
     state="$?"
     case "$state" in
         0) echo "runner loop: running" ;;

@@ -6,6 +6,9 @@ kizano-agent-runner (1.1.0) nodist; urgency=medium
   * The service won't start until that file exists. Create it before you
     restart the service.
   * opencode.jsonc: deny the read tool on that file.
+  * init script: `start` succeeds when the service is already running, so an
+    upgrade no longer fails, and `stop` reports a service that's already
+    stopped.
 
  -- Markizano Draconus <markizano@markizano.net>  Thu, 24 Dec 2026 12:30:00 -0600
 

@@ -59,7 +59,8 @@ job and is removed, and the loop starts the next. Logs go to syslog with the tag
   stop agent-runner` when the runner is idle; the loop starts the next one. To check the
   credentials, run `docker exec agent-runner jira_tool get <issue key>`.
 * **Upgrades** don't restart the service, because that would kill a job in progress. Run `service
-  kizano-agent-runner restart` when the runner is idle.
+  kizano-agent-runner restart` when the runner is idle. If the service is stopped, an upgrade
+  starts it.
 * **The agent's instructions:** edit `config/AGENTS.md` and release a new version. The same goes for
   the files in `config/opencode/`.
 
