@@ -10,7 +10,7 @@ if [ -r "$DEFAULTS" ]; then
 fi
 # /etc/default/kizano-agent-runner is a conffile, so a host that keeps its edited copy on upgrade
 # doesn't get this setting.
-PROJECT="${PROJECT:-kizano-agent-runner}"
+KIZANO_PROJECT="${KIZANO_PROJECT:-kizano-agent-runner}"
 
 API_URL=https://api.github.com
 STOP=0
@@ -40,16 +40,18 @@ val() {
 # Tokens reach the container only as exported variables passed by name (-e NAME), never as
 # -e NAME=value, which would show in the process list.
 # The project config uses --mount because -v creates a directory at a source path that's missing.
-# It has the same path on both sides, and PROJECT tells the kizano library in the container to read it.
+# It has the same path on both sides, and KIZANO_PROJECT tells the kizano library to read it there.
 with_run_args() {
+    config="/etc/$(val KIZANO_PROJECT)/config.yml"
     "$@" run --rm --name agent-runner --hostname agent-runner --network agent-net \
         --label agent-runner=1 --cap-drop ALL --security-opt no-new-privileges \
         --pids-limit 2048 --memory "$(val CONTAINER_MEMORY)" --cpus "$(val CONTAINER_CPUS)" \
         -v "$(val OPENCODE_CONFIG_DIR):/etc/opencode:ro" \
         -v "$(val AGENTS_MD):/home/runner/.config/opencode/AGENTS.md:ro" \
-        --mount "type=bind,source=/etc/$(val PROJECT)/config.yml,target=/etc/$(val PROJECT)/config.yml,readonly" \
+        --mount "type=bind,source=$config,target=$config,readonly" \
         -v agent-npm-cache:/home/runner/.npm \
-        -e PROJECT -e RUNNER_REG_TOKEN -e RUNNER_ORG_URL -e RUNNER_NAME -e RUNNER_LABELS -e RUNNER_GROUP \
+        -e KIZANO_PROJECT \
+        -e RUNNER_REG_TOKEN -e RUNNER_ORG_URL -e RUNNER_NAME -e RUNNER_LABELS -e RUNNER_GROUP \
         "$(val RUNNER_IMAGE)"
 }
 
@@ -74,8 +76,8 @@ require_config() {
             missing=1
         fi
     done
-    if [ ! -f "/etc/$PROJECT/config.yml" ]; then
-        log "/etc/$PROJECT/config.yml is missing; jira_tool needs it"
+    if [ ! -f "/etc/$KIZANO_PROJECT/config.yml" ]; then
+        log "/etc/$KIZANO_PROJECT/config.yml is missing; jira_tool needs it"
         missing=1
     fi
     if [ "$missing" -ne 0 ]; then
@@ -161,7 +163,7 @@ container_running() {
 run_container() {
     RUNNER_ORG_URL="https://github.com/$RUNNER_ORG"
     RUNNER_NAME="agent-runner-$(hostname)-$(date +%s)"
-    export PROJECT RUNNER_ORG_URL RUNNER_NAME RUNNER_LABELS RUNNER_GROUP
+    export KIZANO_PROJECT RUNNER_ORG_URL RUNNER_NAME RUNNER_LABELS RUNNER_GROUP
     with_run_args docker &
     container_pid=$!
     code=0

@@ -19,7 +19,7 @@ if [ -r "$DEFAULTS" ]; then
     . "$DEFAULTS"
 fi
 # The same default as agent-runner-loop, for a host whose $DEFAULTS predates this setting.
-PROJECT="${PROJECT:-kizano-agent-runner}"
+KIZANO_PROJECT="${KIZANO_PROJECT:-kizano-agent-runner}"
 
 log() {
     echo "kizano-agent-runner: $*"
@@ -36,8 +36,8 @@ do_start() {
         return 0
     fi
     # The loop makes the same check, but it runs in the background and reports only to syslog.
-    if [ ! -f "/etc/$PROJECT/config.yml" ]; then
-        log "not configured; create /etc/$PROJECT/config.yml (PROJECT is set in $DEFAULTS)"
+    if [ ! -f "/etc/$KIZANO_PROJECT/config.yml" ]; then
+        log "not configured; create /etc/$KIZANO_PROJECT/config.yml (KIZANO_PROJECT is set in $DEFAULTS)"
         return 0
     fi
     if ! "$AGENT_NET" up; then

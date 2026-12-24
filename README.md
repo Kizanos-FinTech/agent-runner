@@ -37,7 +37,7 @@ This repo holds two things:
      api_key: <API token>
    ```
 
-   The directory name comes from `PROJECT` in `/etc/default/kizano-agent-runner`.
+   The directory name comes from `KIZANO_PROJECT` in `/etc/default/kizano-agent-runner`.
 4. Fill in `RUNNER_APP_ID` and `RUNNER_APP_INSTALLATION_ID` in `/etc/default/kizano-agent-runner`,
    then run `service kizano-agent-runner start`.
 5. Run `docker login ghcr.io` with a `read:packages` token so the host can pull the image.

@@ -1,12 +1,12 @@
 # Settings for the kizano-agent-runner service. Read by the init script, agent-runner-loop and
 # agent-net. Edit this file, then run `service kizano-agent-runner restart` when the runner is idle.
 
-# The project name. The kizano library, and jira_tool with it, reads /etc/$PROJECT/config.yml. The
-# loop mounts that file read-only at the same path in the container and passes PROJECT along. The
-# file's `atlassian` section holds the Jira API address and credentials. It isn't part of the
-# package; create it with mode 0440 and group 1006 (`kizano` in the container), because jobs don't
-# run as root.
-PROJECT=kizano-agent-runner
+# The project name. The kizano library, and jira_tool with it, reads
+# /etc/$KIZANO_PROJECT/config.yml. The loop mounts that file read-only at the same path in the
+# container and passes KIZANO_PROJECT along. The file's `atlassian` section holds the Jira API
+# address and credentials. It isn't part of the package; create it with mode 0440 and group 1006
+# (`kizano` in the container), because jobs don't run as root.
+KIZANO_PROJECT=kizano-agent-runner
 
 # The GitHub organization the runner registers in.
 RUNNER_ORG=Kizanos-FinTech

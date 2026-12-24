@@ -1,8 +1,8 @@
 kizano-agent-runner (1.1.0) nodist; urgency=medium
 
-  * Mount /etc/$PROJECT/config.yml read-only at the same path in the
-    container, for jira_tool, and pass PROJECT along (KIZANO-279). The new
-    PROJECT setting defaults to kizano-agent-runner.
+  * Mount /etc/$KIZANO_PROJECT/config.yml read-only at the same path in the
+    container, for jira_tool, and pass KIZANO_PROJECT along (KIZANO-279). The
+    new KIZANO_PROJECT setting defaults to kizano-agent-runner.
   * The service won't start until that file exists. Create it before you
     restart the service.
   * opencode.jsonc: deny the read tool on that file.
