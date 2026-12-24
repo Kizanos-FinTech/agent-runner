@@ -92,6 +92,6 @@
     // Keeps jira_tool's API key out of the session record, which the workflow uploads. It covers the
     // read tool only: the agent runs as the same user as jira_tool, so a shell command can still
     // open the file.
-    { "action": "tool.use", "resource": "read:*/kizano/config.yml", "effect": "deny" }
+    { "action": "tool.use", "resource": "read:*/kizano-agent-runner/config.yml", "effect": "deny" }
   ]
 }

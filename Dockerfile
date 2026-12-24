@@ -32,7 +32,7 @@ RUN RUNNER_VERSION="$(curl -fvsSL https://api.github.com/repos/actions/runner/re
 # Ensure the latest version of npm is installed and clear cache after.
 RUN npm install -g npm @opencode/cli && npm cache clean --force
 
-# `jira_tool` reads /etc/kizano/config.yml, which the host mounts at run time (KIZANO_CONFIG_FILE).
+# `jira_tool` reads /etc/$PROJECT/config.yml. The host mounts the file and sets PROJECT at run time.
 RUN pip install --no-cache-dir --break-system-packages kizano
 
 RUN mkdir -p /home/runner/.config/opencode /home/runner/.npm \
