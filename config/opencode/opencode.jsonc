@@ -9,7 +9,7 @@
 
   "instructions": ["/etc/opencode/ci-mode.md"],
 
-  // Every credential and endpoint comes from the environment, never from this file.
+  // Every credential and endpoint here comes from the environment, never from this file.
   "providers": {
     "bifrost": {
       "name": "Bifrost",
@@ -87,6 +87,11 @@
     // that `ask` into a deny; the example file stays readable.
     { "action": "tool.use", "resource": "read:*.env", "effect": "deny" },
     { "action": "tool.use", "resource": "read:*.env.*", "effect": "deny" },
-    { "action": "tool.use", "resource": "read:*.env.example", "effect": "allow" }
+    { "action": "tool.use", "resource": "read:*.env.example", "effect": "allow" },
+
+    // Keeps jira_tool's API key out of the session record, which the workflow uploads. It covers the
+    // read tool only: the agent runs as the same user as jira_tool, so a shell command can still
+    // open the file.
+    { "action": "tool.use", "resource": "read:*/kizano/config.yml", "effect": "deny" }
   ]
 }

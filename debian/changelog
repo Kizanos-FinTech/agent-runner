@@ -1,3 +1,15 @@
+kizano-agent-runner (1.1.0) nodist; urgency=medium
+
+  * Mount the kizano config read-only at /etc/kizano/config.yml in the
+    container, for jira_tool (KIZANO-279). The new KIZANO_CONFIG_FILE setting
+    names the file on the host and defaults to
+    /etc/kizano-agent-runner/config.yml.
+  * The service won't start until that file exists. Create it before you
+    restart the service.
+  * opencode.jsonc: deny the read tool on that file.
+
+ -- Markizano Draconus <markizano@markizano.net>  Thu, 24 Dec 2026 12:30:00 -0600
+
 kizano-agent-runner (1.0.2) nodist; urgency=medium
 
   * opencode.jsonc: allow the bifrost provider in the policies, declare its

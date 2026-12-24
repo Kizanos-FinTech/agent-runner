@@ -8,6 +8,9 @@ if [ -r "$DEFAULTS" ]; then
     # shellcheck source=/dev/null
     . "$DEFAULTS"
 fi
+# /etc/default/kizano-agent-runner is a conffile, so a host that keeps its edited copy on upgrade
+# doesn't get this setting.
+KIZANO_CONFIG_FILE="${KIZANO_CONFIG_FILE:-/etc/kizano-agent-runner/config.yml}"
 
 API_URL=https://api.github.com
 STOP=0
@@ -36,12 +39,14 @@ val() {
 # Calls "$@" with the `docker run` arguments appended, so printing and running share one list.
 # Tokens reach the container only as exported variables passed by name (-e NAME), never as
 # -e NAME=value, which would show in the process list.
+# The kizano config uses --mount because -v creates a directory at a source path that's missing.
 with_run_args() {
     "$@" run --rm --name agent-runner --hostname agent-runner --network agent-net \
         --label agent-runner=1 --cap-drop ALL --security-opt no-new-privileges \
         --pids-limit 2048 --memory "$(val CONTAINER_MEMORY)" --cpus "$(val CONTAINER_CPUS)" \
         -v "$(val OPENCODE_CONFIG_DIR):/etc/opencode:ro" \
         -v "$(val AGENTS_MD):/home/runner/.config/opencode/AGENTS.md:ro" \
+        --mount "type=bind,source=$(val KIZANO_CONFIG_FILE),target=/etc/kizano/config.yml,readonly" \
         -v agent-npm-cache:/home/runner/.npm \
         -e RUNNER_REG_TOKEN -e RUNNER_ORG_URL -e RUNNER_NAME -e RUNNER_LABELS -e RUNNER_GROUP \
         "$(val RUNNER_IMAGE)"
@@ -68,6 +73,10 @@ require_config() {
             missing=1
         fi
     done
+    if [ ! -f "$KIZANO_CONFIG_FILE" ]; then
+        log "KIZANO_CONFIG_FILE: $KIZANO_CONFIG_FILE is not a file; jira_tool needs it"
+        missing=1
+    fi
     if [ "$missing" -ne 0 ]; then
         exit 78
     fi

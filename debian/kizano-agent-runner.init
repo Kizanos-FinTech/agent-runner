@@ -18,6 +18,8 @@ if [ -r "$DEFAULTS" ]; then
     # shellcheck source=/dev/null
     . "$DEFAULTS"
 fi
+# The same default as agent-runner-loop, for a host whose $DEFAULTS predates this setting.
+KIZANO_CONFIG_FILE="${KIZANO_CONFIG_FILE:-/etc/kizano-agent-runner/config.yml}"
 
 log() {
     echo "kizano-agent-runner: $*"
@@ -31,6 +33,11 @@ container_running() {
 do_start() {
     if [ -z "${RUNNER_APP_ID:-}" ] || [ -z "${RUNNER_APP_INSTALLATION_ID:-}" ] || [ ! -e "${RUNNER_APP_KEY:-}" ]; then
         log "not configured; edit $DEFAULTS"
+        return 0
+    fi
+    # The loop makes the same check, but it runs in the background and reports only to syslog.
+    if [ ! -f "$KIZANO_CONFIG_FILE" ]; then
+        log "not configured; create $KIZANO_CONFIG_FILE (KIZANO_CONFIG_FILE in $DEFAULTS)"
         return 0
     fi
     if ! "$AGENT_NET" up; then
