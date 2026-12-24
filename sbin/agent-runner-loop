@@ -10,7 +10,7 @@ if [ -r "$DEFAULTS" ]; then
 fi
 # /etc/default/kizano-agent-runner is a conffile, so a host that keeps its edited copy on upgrade
 # doesn't get this setting.
-KIZANO_CONFIG_FILE="${KIZANO_CONFIG_FILE:-/etc/kizano-agent-runner/config.yml}"
+KIZANO_CONFIG_FILE="${KIZANO_CONFIG_FILE:-/etc/kizano/config.yml}"
 
 API_URL=https://api.github.com
 STOP=0

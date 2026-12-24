@@ -19,7 +19,7 @@ if [ -r "$DEFAULTS" ]; then
     . "$DEFAULTS"
 fi
 # The same default as agent-runner-loop, for a host whose $DEFAULTS predates this setting.
-KIZANO_CONFIG_FILE="${KIZANO_CONFIG_FILE:-/etc/kizano-agent-runner/config.yml}"
+KIZANO_CONFIG_FILE="${KIZANO_CONFIG_FILE:-/etc/kizano/config.yml}"
 
 log() {
     echo "kizano-agent-runner: $*"

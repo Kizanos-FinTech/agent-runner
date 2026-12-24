@@ -18,13 +18,16 @@ This repo holds two things:
    `apt-get install kizano-agent-runner`.
 2. Put the `kizano-runner` GitHub App key at `/etc/kizano-agent-runner/kizano-runner.pem`, mode 0400, owner
    root. The package doesn't ship it.
-3. Create the config that `jira_tool` reads. UID 1001 and GID 1006 are the `runner` user and the
-   `kizano` group in the container, so the job can read the file:
+3. Create the `kizano` library's system config, which `jira_tool` reads. The path is the same on the
+   host and in the container. UID 1001 and GID 1006 are the `runner` user and the `kizano` group in
+   the container, so the job can read the file:
 
    ```sh
-   install -m 0600 -o 1001 -g 1006 /dev/null /etc/kizano-agent-runner/config.yml
+   install -d -m 0755 /etc/kizano
+   install -m 0600 -o 1001 -g 1006 /dev/null /etc/kizano/config.yml
    ```
 
+   If the file exists, `chown` and `chmod` it instead: `install` overwrites it with an empty one.
    Then add the Jira settings to it. The package doesn't ship it:
 
    ```yaml
@@ -35,7 +38,7 @@ This repo holds two things:
      api_key: <API token>
    ```
 
-   To keep the file somewhere else, set `KIZANO_CONFIG_FILE` in `/etc/default/kizano-agent-runner`.
+   To mount a different host file, set `KIZANO_CONFIG_FILE` in `/etc/default/kizano-agent-runner`.
 4. Fill in `RUNNER_APP_ID` and `RUNNER_APP_INSTALLATION_ID` in `/etc/default/kizano-agent-runner`,
    then run `service kizano-agent-runner start`.
 5. Run `docker login ghcr.io` with a `read:packages` token so the host can pull the image.

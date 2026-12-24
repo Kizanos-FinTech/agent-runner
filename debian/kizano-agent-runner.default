@@ -24,10 +24,11 @@ RUNNER_APP_INSTALLATION_ID=
 # Not part of the package; put it here with mode 0400, owner root.
 RUNNER_APP_KEY=/etc/kizano-agent-runner/kizano-runner.pem
 
-# The kizano library's config, mounted read-only at /etc/kizano/config.yml in the container. Its
-# `atlassian` section holds the Jira API address and credentials that jira_tool uses. Not part of
+# The kizano library's config, mounted read-only at /etc/kizano/config.yml in the container. The
+# default is the path the library reads on any host, so the host and the container share one file.
+# Its `atlassian` section holds the Jira API address and credentials that jira_tool uses. Not part of
 # the package; create it with mode 0600, owner 1001:1006 (runner:kizano in the container).
-KIZANO_CONFIG_FILE=/etc/kizano-agent-runner/config.yml
+KIZANO_CONFIG_FILE=/etc/kizano/config.yml
 
 # The directory mounted read-only at /etc/opencode in the container: the OpenCode CI config. It
 # ships with the package, so rule changes arrive with each release.
